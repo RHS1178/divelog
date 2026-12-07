@@ -1,5 +1,5 @@
 // Offline support: the app's own files are cached; Google APIs and map tiles always go to the network.
-const VERSION = 'divelog-v1';
+const VERSION = 'divelog-v3';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/util.js', 'js/idb.js', 'js/store.js', 'js/images.js', 'js/drive.js', 'js/config.js',
@@ -18,7 +18,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   // Network first so updates arrive; fall back to the cache when offline.
-  e.respondWith(fetch(e.request).then(res => {
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(res => {
     const copy = res.clone();
     if (res.ok) caches.open(VERSION).then(c => c.put(e.request, copy));
     return res;
