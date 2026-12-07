@@ -6,6 +6,7 @@ import { diveSchema, siteSchema, SIMPLE } from './schemas.js';
 import { stampCard, photoToStamp } from './stamps.js';
 import { addMapLayers } from './maplayers.js';
 import { fmtExposure } from './exposure.js';
+import { speciesPhotos } from './species.js';
 import { bindImage, imageUrl, deleteLocalImage, imageHash, hashDistance, refHash, readExif } from './images.js';
 import { renderProfile, photoSecondsFromExif } from './profile.js';
 import { photoFromFile, pinIfFits } from './importer.js';
@@ -172,7 +173,8 @@ export function diveDetail(id) {
         { k: 'tripId', label: 'Trip', format: () => trip ? linkList([[trip.name, `#/c/trips/${trip.id}`]]) : '' },
         { k: 'shopId', label: 'Dive shop', format: () => shop ? linkList([[shop.name, `#/c/shops/${shop.id}`]]) : '' },
       ], d)),
-      species.length ? sec('Marine life', linkList(species.map(s => [s.commonName, `#/c/species/${s.id}`]))) : null,
+      species.length ? sec('Marine life', h('div.life-chips', species.map(s => { const ph = speciesPhotos(s)[0];
+        return h('a.life-chip', { href: `#/life/${s.id}` }, ph ? bindImage(h('img', { alt: '' }), ph.ref) : h('span.life-blank', '🐟'), s.commonName || 'Unnamed'); }))) : null,
       d.comments ? sec('Notes', h('p.notes', d.comments)) : null,
       custom.length ? sec('Custom fields', detailRows(custom, d)) : null,
       stampCard(d)),
@@ -526,7 +528,7 @@ export function moreView() {
     link('#/c/equipment', 'Equipment', `${store.all('equipment').length} items`),
     link('#/c/trips', 'Trips', `${store.all('trips').length} trips`),
     link('#/c/shops', 'Dive shops', `${store.all('shops').length} shops`),
-    link('#/c/species', 'Marine life', `${store.all('species').length} species`),
+    link('#/life', 'Marine life', `${store.all('species').length} species`),
     link('#/map', 'Map', 'All dive sites'),
     link('#/print', 'Print dive sheets', 'One page per dive, for a binder'),
     link('#/import', 'Import and export', 'Diving Log, Garmin FIT files, backups, UDDF'),

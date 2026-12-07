@@ -60,7 +60,9 @@ export const diveSchema = () => [
     { k: 'boat', label: 'Boat', type: 'text', datalist: distinct('dives', 'boat') },
   ] },
   { title: 'Marine life', fields: [
-    { k: 'speciesIds', label: 'Seen on this dive', type: 'multi', wide: true, options: byName('species', s => s.commonName) },
+    { k: 'speciesIds', label: 'Seen on this dive', type: 'multi', wide: true, options: byName('species', s => s.commonName),
+      addNew: { placeholder: 'Add a species not in your library', create: name => store.put('species', { commonName: name }).id },
+      help: 'Picks come from your Marine life library. New names are added to it; fill them in later with "Look up on the web".' },
   ] },
   { title: 'Notes', fields: [
     { k: 'comments', label: 'Notes', type: 'textarea', rows: 5, wide: true },

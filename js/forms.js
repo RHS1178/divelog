@@ -109,7 +109,17 @@ function fieldEl(f, work, getters) {
       };
       search.addEventListener('input', paint);
       paint();
-      input = h('div', opts(f).length > 12 ? search : null, list);
+      const extra = [];
+      const addIn = f.addNew ? h('input', { type: 'text', placeholder: f.addNew.placeholder || 'Add new' }) : null;
+      const add = () => {
+        const name = addIn.value.trim(); if (!name) return;
+        const id = f.addNew.create(name); chosen.add(id); extra.push([id, name]);
+        list.append(h('label.chip', h('input', { type: 'checkbox', checked: true, onchange: e => { e.target.checked ? chosen.add(id) : chosen.delete(id); } }), ' ', name));
+        addIn.value = '';
+      };
+      if (addIn) addIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+      input = h('div', opts(f).length > 12 ? search : null, list,
+        addIn ? h('div.multi-add', addIn, h('button.btn.small', { type: 'button', onclick: add }, 'Add')) : null);
       getters.push(() => setPath(work, f.k, [...chosen]));
       break;
     }

@@ -8,6 +8,7 @@ import { certList, certDetail, certEdit, cacheCertImages } from './certs.js';
 import { settingsView, importView } from './settings.js';
 import { printView } from './print.js';
 import { geoView } from './geo.js';
+import { lifeList, lifeDetail, lifeEdit } from './species.js';
 
 route('/dives', V.diveList);
 route('/dive/new', () => V.diveEdit(null));
@@ -19,6 +20,12 @@ route('/site/new', () => V.siteEdit(null));
 route('/site/:id', p => V.siteDetail(p.id));
 route('/site/:id/edit', p => V.siteEdit(p.id));
 route('/map', V.mapView);
+route('/life', lifeList);
+route('/life/new', () => lifeEdit(null));
+route('/life/:id', p => lifeDetail(p.id));
+route('/life/:id/edit', p => lifeEdit(p.id));
+route('/c/species', () => { location.replace('#/life'); return V.page(''); });
+route('/c/species/:id', p => { location.replace(`#/life/${p.id}`); return V.page(''); });
 route('/c/:c', p => V.simpleList(p.c));
 route('/c/:c/new', p => V.simpleEdit(p.c, null));
 route('/c/:c/:id', p => V.simpleDetail(p.c, p.id));
@@ -65,7 +72,7 @@ function render() {
   if (m && m.path !== lastPath) window.scrollTo(0, 0); else window.scrollTo(0, scroll);
   lastPath = m?.path;
   const tab = '#/' + ((m?.path || '/dives').split('/')[1] || 'dives');
-  const alias = { '#/dive': '#/dives', '#/site': '#/sites', '#/map': '#/sites', '#/cert': '#/certs', '#/c': '#/more', '#/settings': '#/more', '#/import': '#/more', '#/print': '#/more' };
+  const alias = { '#/dive': '#/dives', '#/site': '#/sites', '#/map': '#/sites', '#/cert': '#/certs', '#/c': '#/more', '#/life': '#/more', '#/settings': '#/more', '#/import': '#/more', '#/print': '#/more' };
   const active = alias[tab] || tab;
   nav.querySelectorAll('a').forEach(a => a.classList.toggle('active', a.dataset.tab === active));
 }
