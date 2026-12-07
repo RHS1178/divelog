@@ -3,7 +3,7 @@ import { h, fmtDate, fmtMinutes, fmt, fmtTank, stars, toast, fmtClock, toDisplay
 import { store, siteName, buddyName, divesSorted, nextDiveNumber } from './store.js';
 import { buildForm, detailRows } from './forms.js';
 import { diveSchema, siteSchema, SIMPLE } from './schemas.js';
-import { bindImage, imageUrl, deleteLocalImage } from './images.js';
+import { bindImage, imageUrl, deleteLocalImage, imageHash, hashDistance, refHash } from './images.js';
 import { renderProfile, photoSecondsFromExif } from './profile.js';
 import { photoFromFile, pinIfFits } from './importer.js';
 import { go } from './router.js';
@@ -99,15 +99,12 @@ export function diveDetail(id) {
 
   const fileIn = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: async () => {
     const files = [...fileIn.files];
+    fileIn.value = '';
     if (!files.length) return;
     toast(`Adding ${files.length} photo${files.length > 1 ? 's' : ''}…`);
-    let pinned = 0;
-    for (const f of files) {
-      const p = await photoFromFile(f, d);
-      if (p.profileSec != null) pinned++;
-      store.put('photos', p);
-    }
-    toast(`${files.length} added, ${pinned} placed on the profile by timestamp`);
+    const r = await addPhotosToDive(d, files);
+    toast([r.replaced ? `${r.replaced} replaced with originals` : null, r.added ? `${r.added} added` : null,
+      `${r.pinned} placed on the profile by timestamp`].filter(Boolean).join(', '), 4500);
   } });
 
   const strip = h('div.photo-strip', photos.map(p => {
@@ -201,6 +198,43 @@ function offerClockFix(p, dive, sec) {
     store.put('photos', x);
   }
   toast(`Clock corrected. ${moved} other photo${moved === 1 ? '' : 's'} placed.`);
+}
+
+/**
+ * Add picture files to a dive. A file that looks the same as a photo already on the dive that has no
+ * timestamp replaces that photo (keeping its caption and id), so re-adding originals does not duplicate.
+ */
+export async function addPhotosToDive(d, files) {
+  const candidates = store.all('photos').filter(p => p.diveId === d.id && p.image && !p.exifTime);
+  const hashes = new Map();
+  for (const c of candidates) hashes.set(c.id, await refHash(c.image));
+  const used = new Set();
+  let replaced = 0, added = 0, pinned = 0;
+  for (const f of files) {
+    const hash = await imageHash(f);
+    let best = null, bestD = 11; // up to 10 of 64 bits may differ
+    for (const c of candidates) {
+      if (used.has(c.id)) continue;
+      const dist = hashDistance(hash, hashes.get(c.id));
+      if (dist < bestD) { best = c; bestD = dist; }
+    }
+    if (best) {
+      used.add(best.id);
+      const p = await photoFromFile(f, d, { id: best.id, description: best.description });
+      if (best.pinSource === 'manual' && p.profileSec == null) { p.profileSec = best.profileSec; p.pinSource = 'manual'; }
+      if (p.profileSec != null) pinned++;
+      const oldRef = best.image;
+      store.put('photos', p);
+      deleteLocalImage(oldRef);
+      replaced++;
+    } else {
+      const p = await photoFromFile(f, d);
+      if (p.profileSec != null) pinned++;
+      store.put('photos', p);
+      added++;
+    }
+  }
+  return { replaced, added, pinned };
 }
 
 function tile(label, value) { return value ? h('div.tile', h('small', label), h('b', value)) : null; }
