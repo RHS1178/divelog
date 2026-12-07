@@ -226,3 +226,72 @@ dl.details .row { display: contents; }
 .show-on-profile { color: #e8f1f5; font-size: .9rem; display: flex; align-items: center; gap: .35rem; cursor: pointer; }
 .show-on-profile.off { color: #8fa6b2; cursor: default; }
 .show-on-profile input { width: 18px; height: 18px; }
+
+/* ---------- printable dive sheets ---------- */
+.print-panel .opts { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; margin: .4rem 0 .6rem; }
+.print-panel .opt { display: inline-flex; align-items: center; gap: .3rem; font-size: .92rem; }
+.print-panel input[type=number], .print-panel input[type=text], .print-panel select { padding: .3rem .45rem; }
+.print-status { color: var(--muted); font-size: .9rem; }
+.print-root { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.sheet { --ink: #14303f; --teal: #1f7a8c; --band: #0e2f47; background: #fff; color: var(--ink); width: 5.5in; height: 8.5in;
+  padding: .35in .35in .35in .6in; box-shadow: 0 4px 18px #0b3d5c33; display: flex; flex-direction: column; gap: 7px;
+  font-size: 7.6pt; line-height: 1.25; overflow: hidden; }
+.print-root[data-paper=letter] .sheet { width: 8.5in; height: 11in; padding: .6in .6in .6in .75in; font-size: 10pt; gap: 10px; }
+.sheet .band { background: var(--band); color: #fff; border-radius: 7px; display: flex; align-items: center; gap: 10px; padding: 8px 12px; position: relative; }
+.sheet .band .no { text-align: center; padding-right: 10px; border-right: 1px solid #ffffff44; min-width: 52px; }
+.sheet .band .no small { display: block; font-size: 6pt; letter-spacing: .08em; opacity: .8; }
+.sheet .band .no b { font-size: 20pt; line-height: 1; }
+.sheet .band .site { font-size: 13pt; font-weight: 700; }
+.sheet .band .loc { opacity: .8; }
+.sheet .band .when { font-weight: 700; margin-top: 2px; }
+.sheet .band .stars { position: absolute; top: 8px; right: 12px; color: #f4b400; font-size: 9pt; letter-spacing: 1px; }
+.sheet .band .stars .off { color: #ffffff33; }
+.sheet .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 0; }
+.sheet .tile { background: #e8f2f5; border: 0; border-radius: 5px; padding: 5px 6px; }
+.sheet .tile .tv { font-size: 11pt; font-weight: 700; }
+.sheet .tile .tv small { font-size: 6.5pt; font-weight: 400; color: var(--teal); }
+.sheet .tile .tl { font-size: 5.6pt; color: #5b7282; letter-spacing: .04em; }
+.sheet .sec h3 { font-size: 6.8pt; color: var(--teal); letter-spacing: .05em; margin: 0 0 3px; display: flex; align-items: center; gap: 6px; }
+.sheet .sec h3::after { content: ''; flex: 1; border-bottom: 1px solid var(--teal); }
+.sheet .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.sheet .rows .r, .sheet .ops .r { display: flex; gap: 6px; border-bottom: 1px solid #dbe5ea; padding: 1.6px 0; }
+.sheet .k { color: #6a8190; font-size: 6pt; letter-spacing: .03em; width: 62px; flex: none; padding-top: 1px; }
+.sheet .v { font-weight: 700; }
+.sheet .ops { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.sheet .ops .wide { grid-column: 1 / -1; }
+.sheet .ops .small .v { font-weight: 400; }
+.sheet .media { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; }
+.sheet .media.single { grid-template-columns: 1fr; }
+.sheet .media.single .sheet-pic { max-height: 2.4in; width: auto; max-width: 100%; }
+.sheet .sheet-pic { width: 100%; height: 1.75in; object-fit: cover; border-radius: 3px; }
+.print-root[data-paper=letter] .sheet .sheet-pic { height: 2.6in; }
+.sheet .sheet-profile { width: 100%; height: auto; }
+.sheet .sheet-profile .g { stroke: #dbe5ea; stroke-width: .7; }
+.sheet .sheet-profile .a { fill: #6a8190; font-size: 8px; }
+.sheet .sheet-profile .area { fill: #d3e6ed; }
+.sheet .sheet-profile .ln { fill: none; stroke: var(--teal); stroke-width: 1.4; }
+.sheet .sheet-profile .dot { fill: var(--band); }
+.sheet .sheet-profile .deep { fill: var(--band); font-size: 8px; font-weight: 700; }
+.sheet .grow { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.sheet .notes { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.sheet .notes p { margin: 0 0 2px; white-space: pre-wrap; }
+.sheet .notes .lines { flex: 1; background: repeating-linear-gradient(to bottom, transparent 0, transparent 17px, #c9d6dd 17px, #c9d6dd 18px); }
+.sheet .foot { display: flex; justify-content: space-between; color: #6a8190; font-size: 6.4pt; }
+@media screen and (max-width: 640px) { .print-root { zoom: .65; } }
+@media print {
+  html, body { background: #fff !important; }
+  body { padding: 0 !important; }
+  header.top, nav.tabs, .no-print, .toast { display: none !important; }
+  main { padding: 0 !important; max-width: none !important; }
+  .print-root { gap: 0; display: block; }
+  .sheet { box-shadow: none; width: auto; height: 100vh; padding: 0 !important; break-after: page; page-break-after: always; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .print-root[data-paper=letter] .sheet { width: auto; height: 100vh; }
+  .sheet:last-child { break-after: auto; page-break-after: auto; }
+}
+.geo-table { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin-bottom: 1rem; }
+.geo-table:empty { display: none; }
+.geo-row { display: grid; grid-template-columns: 28px 1.2fr 1fr 1fr; gap: .6rem; padding: .5rem .8rem; border-bottom: 1px solid var(--line); align-items: center; font-size: .9rem; cursor: pointer; }
+.geo-row.head { font-weight: 700; color: var(--muted); font-size: .78rem; text-transform: uppercase; cursor: default; }
+.geo-row .old { color: var(--danger); text-decoration: line-through; }
+.geo-row .new { color: var(--ok); font-weight: 600; }
+@media (max-width: 600px) { .geo-row { grid-template-columns: 24px 1fr; } .geo-row .old, .geo-row .new { grid-column: 2; } }
