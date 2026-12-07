@@ -175,10 +175,13 @@ export const SIMPLE = {
 
 export const certSchema = () => [{ title: 'Certification', fields: [
   { k: 'name', label: 'Certification', type: 'text', help: 'For example, Advanced Open Water' },
+  { k: 'cardType', label: 'Card type', type: 'select', options: () => [['plastic', 'Plastic card'], ['ecard', 'E-card (digital)']] },
   { k: 'agency', label: 'Agency', type: 'text', datalist: () => ['PADI', 'SSI', 'NAUI', 'SDI/TDI', 'RAID', 'GUE', ...new Set(store.all('certifications').map(c => c.agency).filter(Boolean))] },
   { k: 'date', label: 'Date', type: 'date' },
   { k: 'number', label: 'Card number', type: 'text' },
   { k: 'instructor', label: 'Instructor', type: 'text' },
   { k: 'instructorNumber', label: 'Instructor number', type: 'text' },
+  { k: 'shop', label: 'Dive center', type: 'text', datalist: () => [...new Set(store.all('certifications').map(c => c.shop).filter(Boolean))] },
+  { k: 'ecardLink', label: 'E-card link', type: 'text', inputType: 'url', help: 'Optional: the share link from the agency app, for example the PADI app' },
   { k: 'holderId', label: 'Diver', type: 'select', options: byName('buddies', buddyName), help: 'Leave blank for your own cards' },
 ] }];

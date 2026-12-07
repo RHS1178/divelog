@@ -18,10 +18,10 @@ export function certList() {
     groups.size > 1 || holder ? h('h2.group', holder ? buddyName(store.get('buddies', holder)) : 'My cards') : null,
     h('div.cards', list.map(c => h('a.cert-card', { href: `#/cert/${c.id}` },
       c.frontImage ? bindImage(h('img', { alt: '' }), c.frontImage, 'thumb') : h('div.cert-blank', '🪪'),
-      h('div.cert-meta', h('b', c.name || 'Certification'), h('small', [c.agency, fmtDate(c.date)].filter(Boolean).join(' · '))))))));
+      h('div.cert-meta', h('b', c.name || 'Certification'), h('small', [c.agency, fmtDate(c.date), c.cardType === 'ecard' ? 'E-card' : null].filter(Boolean).join(' · '))))))));
   return h('section.page',
     h('div.page-head', h('h1', 'Certifications'), h('div.actions', h('a.btn.primary', { href: '#/cert/new' }, '+ Add card'))),
-    certs.length ? sections : h('p.empty', 'No cards yet. Add one and photograph the front and back. Card photos stay on this device so you can show them without signal.'));
+    certs.length ? sections : h('p.empty', 'No cards yet. Add one: photograph the front and back of a plastic card, or add the screenshot or saved image of an e-card. Card pictures stay on this device so you can show them without signal.'));
 }
 
 export function certDetail(id) {
@@ -36,6 +36,7 @@ export function certDetail(id) {
   };
   const flip = h('button.btn', { onclick: () => { side = side === 'front' ? 'back' : 'front'; paint(); } });
   paint();
+  if (!c.backImage) flip.style.display = 'none';
   return h('section.page',
     h('div.page-head', h('div', h('a.back', { href: '#/certs' }, '‹ Certifications'), h('h1', c.name || 'Certification')),
       h('div.actions', h('a.btn', { href: `#/cert/${id}/edit` }, 'Edit'),
@@ -43,7 +44,10 @@ export function certDetail(id) {
     h('div.card.center', h('div.cert-view', { onclick: () => img.requestFullscreen?.() }, img), h('div.row-actions', flip)),
     h('div.card', detailRows([
       { k: 'agency', label: 'Agency' }, { k: 'date', label: 'Date', format: fmtDate }, { k: 'number', label: 'Card number' },
+      { k: 'cardType', label: 'Card type', format: v => v === 'ecard' ? 'E-card' : v === 'plastic' ? 'Plastic card' : '' },
       { k: 'instructor', label: 'Instructor' }, { k: 'instructorNumber', label: 'Instructor number' },
+      { k: 'shop', label: 'Dive center' },
+      { k: 'ecardLink', label: 'E-card link', format: v => v ? h('a', { href: v, target: '_blank', rel: 'noopener' }, 'Open e-card') : '' },
       { k: 'holderId', label: 'Diver', format: v => v ? buddyName(store.get('buddies', v)) : '' },
     ], c)));
 }
@@ -53,22 +57,33 @@ export function certEdit(id) {
   const sides = { frontImage: rec.frontImage || null, backImage: rec.backImage || null };
   const photoBox = (key, label) => {
     const img = h('img.cert-thumb', { alt: '' });
-    const show = () => { if (sides[key]) bindImage(img, sides[key], 'thumb'); };
+    const show = () => { if (sides[key]) { bindImage(img, sides[key], 'thumb'); img.hidden = false; } else { img.removeAttribute('src'); img.hidden = true; } };
     show();
-    const take = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true, onchange: () => handle(take) });
-    const pick = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => handle(pick) });
-    async function handle(input) {
-      const f = input.files[0];
-      input.value = '';
+    const take = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true, onchange: () => handle(take.files[0], false, take) });
+    const pick = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => handle(pick.files[0], true, pick) });
+    async function handle(f, whole, input) {
+      if (input) input.value = '';
       if (!f) return;
-      const cropped = await openCropper(f);
+      const cropped = await openCropper(f, { whole });
       if (!cropped) return;
       sides[key] = (await addImage(cropped, { keepOffline: true })).ref;
       show();
     }
+    const paste = async () => {
+      try {
+        for (const item of await navigator.clipboard.read()) {
+          const type = item.types.find(t => t.startsWith('image/'));
+          if (type) return handle(await item.getType(type), true);
+        }
+        toast('No picture on the clipboard. Copy the e-card image first.');
+      } catch { toast('Pasting is not allowed here. Save the e-card as an image and use Choose image.'); }
+    };
     return h('div.cert-side', h('b', label), img,
-      h('div.row-actions', h('button.btn.small', { type: 'button', onclick: () => take.click() }, '📷 Take photo'),
-        h('button.btn.small.ghost', { type: 'button', onclick: () => pick.click() }, 'Choose file')), take, pick);
+      h('div.row-actions',
+        h('button.btn.small', { type: 'button', onclick: () => take.click() }, '📷 Take photo'),
+        h('button.btn.small.ghost', { type: 'button', onclick: () => pick.click() }, 'Choose image'),
+        navigator.clipboard?.read ? h('button.btn.small.ghost', { type: 'button', onclick: paste }, 'Paste') : null,
+        h('button.btn.small.ghost', { type: 'button', onclick: () => { sides[key] = null; show(); } }, 'Remove')), take, pick);
   };
   const form = buildForm(certSchema(), rec, {
     onSubmit: v => {
@@ -79,7 +94,9 @@ export function certEdit(id) {
     },
     onCancel: () => history.back(),
   });
-  form.prepend(h('fieldset', h('legend', 'Card photos'), h('div.cert-sides', photoBox('frontImage', 'Front'), photoBox('backImage', 'Back'))));
+  form.prepend(h('fieldset', h('legend', 'Card pictures'),
+    h('p.help', 'Plastic card: take a photo of each side and fit the box to the card. E-card: choose or paste the screenshot or image the agency app shares; one picture is enough.'),
+    h('div.cert-sides', photoBox('frontImage', 'Front, or the e-card'), photoBox('backImage', 'Back (optional)'))));
   return h('section.page', h('div.page-head', h('div', h('a.back', { href: id ? `#/cert/${id}` : '#/certs' }, '‹ Back'), h('h1', id ? 'Edit card' : 'Add card'))), form);
 }
 
@@ -92,7 +109,7 @@ export async function cacheCertImages() {
 
 // ---------- Cropper ----------
 /** Show the photo with a crop box placed around the card automatically. Resolves a Blob or null. */
-export async function openCropper(file) {
+export async function openCropper(file, { whole = false } = {}) {
   let bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
   return new Promise(resolve => {
     const canvas = h('canvas.crop-canvas');
@@ -103,7 +120,7 @@ export async function openCropper(file) {
       scale = Math.min(maxW / bmp.width, maxH / bmp.height, 1);
       canvas.width = Math.round(bmp.width * scale);
       canvas.height = Math.round(bmp.height * scale);
-      box = detectCard(bmp);
+      box = whole ? [0, 0, bmp.width, bmp.height] : detectCard(bmp);
       draw();
     };
     const draw = () => {
@@ -161,11 +178,11 @@ export async function openCropper(file) {
       layout();
     };
     const modal = h('div.modal.cropper',
-      h('div.crop-body', h('p.help', 'Drag the corners to fit the card.'), canvas,
+      h('div.crop-body', h('p.help', whole ? 'Using the whole picture. Drag the corners to trim it, or keep it as is.' : 'Drag the corners to fit the card.'), canvas,
         h('div.row-actions',
           h('button.btn.ghost', { onclick: () => finish(false) }, 'Cancel'),
           h('button.btn', { onclick: rotate }, 'Rotate'),
-          h('button.btn', { onclick: () => { box = [0, 0, bmp.width, bmp.height]; draw(); } }, 'Whole photo'),
+          h('button.btn', { onclick: () => { box = [0, 0, bmp.width, bmp.height]; draw(); } }, 'Whole picture'),
           h('button.btn.primary', { onclick: () => finish(true) }, 'Use photo'))));
     document.body.append(modal);
     layout();
