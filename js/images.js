@@ -85,6 +85,38 @@ export async function deleteLocalImage(ref) {
   await blobs.del(`${ref.key}:thumb`);
 }
 
+// ---------- Picture matching ----------
+/**
+ * 64-bit difference hash: the picture shrunk to 9x8 grey pixels, one bit per left/right brightness step.
+ * Resized or re-compressed copies of the same photo get the same or a very close hash.
+ */
+export async function imageHash(blob) {
+  let bmp;
+  try { bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' }); } catch { return null; }
+  const c = document.createElement('canvas');
+  c.width = 9; c.height = 8;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(bmp, 0, 0, 9, 8);
+  const px = ctx.getImageData(0, 0, 9, 8).data;
+  const g = i => px[i * 4] * 0.299 + px[i * 4 + 1] * 0.587 + px[i * 4 + 2] * 0.114;
+  let bits = '';
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bits += g(y * 9 + x) > g(y * 9 + x + 1) ? '1' : '0';
+  return bits;
+}
+export function hashDistance(a, b) {
+  if (!a || !b || a.length !== b.length) return Infinity;
+  let n = 0;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++;
+  return n;
+}
+
+/** Hash of a stored image ref, from its thumbnail. */
+export async function refHash(ref) {
+  const u = await imageUrl(ref, 'thumb');
+  if (!u) return null;
+  return imageHash(await (await fetch(u)).blob());
+}
+
 // ---------- EXIF ----------
 // Reads DateTimeOriginal (+ offset and sub-seconds), Make and Model from a JPEG.
 export async function readExif(blob) {
