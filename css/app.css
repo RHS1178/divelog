@@ -306,3 +306,10 @@ dl.details .row { display: contents; }
 .leaflet-control-layers label { display: flex; align-items: center; gap: 6px; margin: 2px 0; font-size: 13px; font-weight: 400; color: #222; }
 .leaflet-control-layers input { width: auto; margin: 0; padding: 0; }
 .leaflet-control-layers-expanded { padding: 8px 10px; }
+
+/* Exposure suit pieces */
+.exposure-list { display: flex; flex-direction: column; gap: .4rem; align-items: flex-start; }
+.exposure-row { display: flex; gap: .4rem; align-items: center; width: 100%; }
+.exposure-row select { flex: 1 1 auto; min-width: 0; }
+.exposure-row input { width: 5.5em; flex: 0 0 auto; }
+.exposure-row .unit { color: var(--muted); font-size: .85rem; }
