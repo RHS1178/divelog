@@ -79,12 +79,12 @@ export function diveDetail(id) {
 
   const placingMsg = placing && (placing.kind === 'photo' ? 'Tap the profile where this photo was taken.' : 'Tap the profile to place the bookmark.');
   const profile = renderProfile(d, {
-    photos, bookmarks, placing: placingMsg,
+    photos: photos.filter(p => p.showOnProfile), bookmarks, placing: placingMsg,
     onPlace: sec => {
       if (placing?.kind === 'photo') {
         const p = store.get('photos', placing.id);
         if (p) {
-          p.profileSec = sec; p.pinSource = 'manual'; store.put('photos', p);
+          p.profileSec = sec; p.pinSource = 'manual'; p.showOnProfile = true; store.put('photos', p);
           offerClockFix(p, d, sec);
         }
       } else if (placing?.kind === 'bookmark') {
@@ -220,6 +220,8 @@ export async function addPhotosToDive(d, files) {
       used.add(best.id);
       const p = await photoFromFile(f, d, { id: best.id, description: best.description });
       if (best.pinSource === 'manual' && p.profileSec == null) { p.profileSec = best.profileSec; p.pinSource = 'manual'; }
+      if (best.showOnProfile) p.showOnProfile = true;
+      if (best.highlight) p.highlight = true;
       if (p.profileSec != null) pinned++;
       const oldRef = best.image;
       store.put('photos', p);
@@ -261,12 +263,18 @@ export function openPhoto(photoId, ids) {
     p.profileSec != null ? `Placed at ${fmtClock(p.profileSec)} into the dive${p.pinSource === 'timestamp' ? ' (from timestamp)' : ''}` : 'Not placed on the profile',
     p.exifTime ? `Taken ${p.exifTime.replace('T', ' ')}${p.camera ? ' on ' + p.camera : ''}` : 'No timestamp in this file',
   ];
+  const showBox = h('input', { type: 'checkbox', checked: !!p.showOnProfile, disabled: p.profileSec == null, onchange: () => {
+    p.showOnProfile = showBox.checked || undefined; store.put('photos', p);
+    toast(showBox.checked ? 'Shown on the profile' : 'Hidden from the profile');
+  } });
+  const showRow = h('label.show-on-profile' + (p.profileSec == null ? '.off' : ''), showBox, ' Show on profile',
+    p.profileSec == null ? h('small', ' (place the photo first)') : null);
   const actions = h('div.viewer-actions',
     exifSec != null ? h('button.btn.small', { onclick: () => {
-      p.profileSec = Math.max(0, exifSec); p.pinSource = 'timestamp'; store.put('photos', p); close(); toast(`Placed at ${fmtClock(p.profileSec)}`);
+      p.profileSec = Math.max(0, exifSec); p.pinSource = 'timestamp'; p.showOnProfile = true; store.put('photos', p); close(); toast(`Placed at ${fmtClock(p.profileSec)}`);
     } }, 'Place by timestamp') : null,
     h('button.btn.small', { onclick: () => { placing = { kind: 'photo', id: p.id }; close(); rerender(); } }, 'Place by hand'),
-    p.profileSec != null ? h('button.btn.small.ghost', { onclick: () => { p.profileSec = null; p.pinSource = null; store.put('photos', p); close(); } }, 'Remove from profile') : null,
+    p.profileSec != null ? h('button.btn.small.ghost', { onclick: () => { p.profileSec = null; p.pinSource = null; p.showOnProfile = undefined; store.put('photos', p); close(); } }, 'Remove from profile') : null,
     h('button.btn.small' + (p.highlight ? '.primary' : '.ghost'), { onclick: () => { p.highlight = p.highlight ? undefined : true; store.put('photos', p); close(); openPhoto(p.id, ids); } }, p.highlight ? '★ Highlight' : '☆ Highlight'),
     h('button.btn.small.ghost', { onclick: () => { const t = prompt('Caption', p.description || ''); if (t !== null) { p.description = t || null; store.put('photos', p); close(); openPhoto(p.id, ids); } } }, 'Caption'),
     p.image ? h('button.btn.small.ghost', { onclick: async () => { const u = await imageUrl(p.image, 'display'); if (u) window.open(u, '_blank'); } }, 'Open full size') : null,
@@ -275,7 +283,7 @@ export function openPhoto(photoId, ids) {
     h('button.close', { onclick: close, 'aria-label': 'Close' }, '×'),
     idx > 0 ? h('button.navbtn.prev', { onclick: () => nav(-1), 'aria-label': 'Previous' }, '‹') : null,
     idx < ids.length - 1 ? h('button.navbtn.next', { onclick: () => nav(1), 'aria-label': 'Next' }, '›') : null,
-    h('div.viewer-body', img, h('div.viewer-info', p.description ? h('p', p.description) : null, info.map(t => h('small', t)), actions)));
+    h('div.viewer-body', img, h('div.viewer-info', p.description ? h('p', p.description) : null, info.map(t => h('small', t)), showRow, actions)));
   document.body.append(modal);
 }
 

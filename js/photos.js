@@ -74,7 +74,7 @@ export function photoCard(dive, photos, { openPhoto, fileIn }) {
       s.selecting ? h('span.check' + (sel ? '.on' : ''), sel ? '✓' : '') : null,
       badge ? h('span.stack-badge', badge) : null,
       best ? h('span.best-badge', 'Best') : null,
-      h('figcaption', p.profileSec != null ? `📍 ${fmtClock(p.profileSec)}` : 'Not placed'));
+      h('figcaption', p.profileSec == null ? 'Not placed' : `${p.showOnProfile ? '📍' : ''}${fmtClock(p.profileSec)}`));
     };
 
     if (showingHighlights) {
@@ -117,6 +117,8 @@ export function photoCard(dive, photos, { openPhoto, fileIn }) {
         h('span.grow'),
         h('button.btn.small', { disabled: !s.selected.size, onclick: () => { setHighlight(chosen(), true); } }, '★ Highlight'),
         h('button.btn.small.ghost', { disabled: !s.selected.size, onclick: () => { setHighlight(chosen(), false); } }, 'Unstar'),
+        h('button.btn.small.ghost', { disabled: !s.selected.size, onclick: () => { setOnProfile(chosen(), true); } }, 'Show on profile'),
+        h('button.btn.small.ghost', { disabled: !s.selected.size, onclick: () => { setOnProfile(chosen(), false); } }, 'Hide from profile'),
         h('button.btn.small.danger', { disabled: !s.selected.size, onclick: () => {
           const list = chosen();
           if (!confirm(`Delete ${list.length} photo${list.length > 1 ? 's' : ''}? This cannot be undone.`)) return;
@@ -134,6 +136,14 @@ export function photoCard(dive, photos, { openPhoto, fileIn }) {
   function setHighlight(list, on) {
     for (const p of list) { p.highlight = on || undefined; store.put('photos', p); }
     toast(on ? `${list.length} starred as highlights` : `${list.length} unstarred`);
+    s.selected.clear();
+    paint();
+  }
+  function setOnProfile(list, on) {
+    const placed = list.filter(p => p.profileSec != null);
+    for (const p of placed) { p.showOnProfile = on || undefined; store.put('photos', p); }
+    const skipped = list.length - placed.length;
+    toast((on ? `${placed.length} shown on the profile` : `${placed.length} hidden from the profile`) + (skipped && on ? `; ${skipped} not placed yet` : ''));
     s.selected.clear();
     paint();
   }
