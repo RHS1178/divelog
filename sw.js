@@ -1,5 +1,5 @@
 // Offline support: the app's own files are cached; Google APIs and map tiles always go to the network.
-const VERSION = 'divelog-v4';
+const VERSION = 'divelog-v5';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/util.js', 'js/idb.js', 'js/store.js', 'js/images.js', 'js/drive.js', 'js/config.js',
