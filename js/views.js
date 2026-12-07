@@ -4,6 +4,7 @@ import { store, siteName, buddyName, divesSorted, nextDiveNumber } from './store
 import { buildForm, detailRows } from './forms.js';
 import { diveSchema, siteSchema, SIMPLE } from './schemas.js';
 import { stampCard, photoToStamp } from './stamps.js';
+import { addMapLayers } from './maplayers.js';
 import { bindImage, imageUrl, deleteLocalImage, imageHash, hashDistance, refHash, readExif } from './images.js';
 import { renderProfile, photoSecondsFromExif } from './profile.js';
 import { photoFromFile, pinIfFits } from './importer.js';
@@ -395,7 +396,7 @@ export function mapView() {
   loadLeaflet().then(L => {
     if (!L) { el.replaceChildren(h('p.empty', 'The map needs an internet connection.')); return; }
     const map = L.map(el).setView([25, -80], 4);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap contributors' }).addTo(map);
+    addMapLayers(L, map);
     const markers = sites.map(s => {
       const m = L.circleMarker([s.lat, s.lon], { radius: 6 + Math.min(8, counts.get(s.id) || 0), color: '#0b6e99', fillColor: '#19a7ce', fillOpacity: 0.8, weight: 2 });
       const pop = h('div', h('b', s.name || ''), h('br'), `${counts.get(s.id) || 0} dives `, h('a', { href: `#/site/${s.id}` }, 'Open'));
