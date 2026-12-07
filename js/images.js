@@ -3,7 +3,7 @@
 // An image is referred to by an "image ref": { key, driveId?, thumbDriveId? }.
 // Two sizes are kept: "display" (max 2048 px) and "thumb" (max 360 px), both JPEG.
 // Blobs live in IndexedDB under `${key}:display` and `${key}:thumb`.
-import { blobs } from './idb.js';
+import { blobs, kv } from './idb.js';
 import { uuid } from './util.js';
 import { store } from './store.js';
 
@@ -115,6 +115,53 @@ export async function refHash(ref) {
   const u = await imageUrl(ref, 'thumb');
   if (!u) return null;
   return imageHash(await (await fetch(u)).blob());
+}
+
+// ---------- Photo stats (similarity hash + sharpness), cached on this device ----------
+let statsCache = null;
+let statsDirty = false;
+async function loadStats() {
+  if (!statsCache) statsCache = (await kv.get('photoStats')) || {};
+  return statsCache;
+}
+function saveStatsSoon() {
+  if (statsDirty) return;
+  statsDirty = true;
+  setTimeout(() => { statsDirty = false; kv.set('photoStats', statsCache); }, 2000);
+}
+/** Cached stats for a ref without computing (null if not known yet). */
+export function cachedStats(ref) { return ref?.key && statsCache ? statsCache[ref.key] || null : null; }
+export async function ensureStatsLoaded() { await loadStats(); }
+
+/** { hash, sharp } for an image ref: hash for grouping similar shots, sharp = edge strength (higher is sharper). */
+export async function photoStats(ref) {
+  if (!ref?.key) return null;
+  const cache = await loadStats();
+  if (cache[ref.key]) return cache[ref.key];
+  const u = await imageUrl(ref, 'thumb');
+  if (!u) return null;
+  let bmp;
+  try { bmp = await createImageBitmap(await (await fetch(u)).blob()); } catch { return null; }
+  const hash = await imageHash(await (await fetch(u)).blob());
+  const S = 200, k = Math.min(1, S / Math.max(bmp.width, bmp.height));
+  const w = Math.max(3, Math.round(bmp.width * k)), hh = Math.max(3, Math.round(bmp.height * k));
+  const c = document.createElement('canvas');
+  c.width = w; c.height = hh;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(bmp, 0, 0, w, hh);
+  const px = ctx.getImageData(0, 0, w, hh).data;
+  const g = new Float32Array(w * hh);
+  for (let i = 0; i < w * hh; i++) g[i] = px[i * 4] * 0.299 + px[i * 4 + 1] * 0.587 + px[i * 4 + 2] * 0.114;
+  let sum = 0, sum2 = 0, n = 0;
+  for (let y = 1; y < hh - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x;
+    const lap = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w];
+    sum += lap; sum2 += lap * lap; n++;
+  }
+  const sharp = Math.round(sum2 / n - (sum / n) ** 2);
+  cache[ref.key] = { hash, sharp };
+  saveStatsSoon();
+  return cache[ref.key];
 }
 
 // ---------- EXIF ----------

@@ -7,6 +7,7 @@ import { bindImage, imageUrl, deleteLocalImage, imageHash, hashDistance, refHash
 import { renderProfile, photoSecondsFromExif } from './profile.js';
 import { photoFromFile, pinIfFits } from './importer.js';
 import { go } from './router.js';
+import { photoCard } from './photos.js';
 
 const labels = n => store.settings.labels[n] || {};
 
@@ -27,7 +28,7 @@ export function diveList() {
   const years = [...new Set(all.map(d => (d.date || '').slice(0, 4)).filter(Boolean))].sort().reverse();
   const listEl = h('div.list');
   const firstPhoto = new Map();
-  for (const p of store.all('photos')) if (p.image && !firstPhoto.has(p.diveId)) firstPhoto.set(p.diveId, p);
+  for (const p of store.all('photos')) if (p.image && (!firstPhoto.has(p.diveId) || (p.highlight && !firstPhoto.get(p.diveId).highlight))) firstPhoto.set(p.diveId, p);
 
   const paint = () => {
     const q = diveQuery.toLowerCase();
@@ -107,12 +108,7 @@ export function diveDetail(id) {
       `${r.pinned} placed on the profile by timestamp`, r.skipped ? `${r.skipped} already here, skipped` : null].filter(Boolean).join(', '), 4500);
   } });
 
-  const strip = h('div.photo-strip', photos.map(p => {
-    const fig = h('figure.ph', { onclick: () => openPhoto(p.id, photos.map(x => x.id)) },
-      p.image ? bindImage(h('img', { alt: p.description || '' }), p.image) : h('div.missing-photo', 'File not imported', h('small', p.fileName || '')),
-      h('figcaption', p.profileSec != null ? `📍 ${fmtClock(p.profileSec)}` : 'Not placed'));
-    return fig;
-  }), h('button.ph.add', { onclick: () => fileIn.click() }, '+', h('small', 'Add photos')), fileIn);
+  const photosCard = photoCard(d, photos, { openPhoto, fileIn });
 
   const bmList = bookmarks.length ? h('ul.bookmarks', bookmarks.map(b => h('li',
     h('b', fmtClock(b.timeSec || 0)), ' ', b.label || 'Bookmark',
@@ -139,8 +135,7 @@ export function diveDetail(id) {
     tiles,
     h('div.card', h('div.card-head', h('h2', 'Profile'),
       h('button.btn.small', { onclick: () => { placing = { kind: 'bookmark' }; rerender(); } }, '+ Bookmark')), profile, bmList),
-    h('div.card', h('h2', `Photos (${photos.length})`), strip,
-      photos.some(p => p.profileSec == null && p.image) ? h('p.help', 'Tap a photo to place it on the profile by its timestamp or by hand.') : null),
+    photosCard,
     h('div.grid2',
       sec('Conditions', detailRows([
         { k: 'water', label: 'Water', format: v => L('water')[v] },
@@ -272,6 +267,7 @@ export function openPhoto(photoId, ids) {
     } }, 'Place by timestamp') : null,
     h('button.btn.small', { onclick: () => { placing = { kind: 'photo', id: p.id }; close(); rerender(); } }, 'Place by hand'),
     p.profileSec != null ? h('button.btn.small.ghost', { onclick: () => { p.profileSec = null; p.pinSource = null; store.put('photos', p); close(); } }, 'Remove from profile') : null,
+    h('button.btn.small' + (p.highlight ? '.primary' : '.ghost'), { onclick: () => { p.highlight = p.highlight ? undefined : true; store.put('photos', p); close(); openPhoto(p.id, ids); } }, p.highlight ? '★ Highlight' : '☆ Highlight'),
     h('button.btn.small.ghost', { onclick: () => { const t = prompt('Caption', p.description || ''); if (t !== null) { p.description = t || null; store.put('photos', p); close(); openPhoto(p.id, ids); } } }, 'Caption'),
     p.image ? h('button.btn.small.ghost', { onclick: async () => { const u = await imageUrl(p.image, 'display'); if (u) window.open(u, '_blank'); } }, 'Open full size') : null,
     h('button.btn.small.ghost.danger', { onclick: () => { if (confirmDelete('photo')) { store.remove('photos', p.id); deleteLocalImage(p.image); close(); } } }, 'Delete'));
