@@ -45,7 +45,7 @@ export function lifeList() {
   paint();
   const chip = (value, label) => h('button.chip' + (cat === value ? '.on' : ''), { onclick: e => { cat = value; e.target.parentNode.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === e.target)); paint(); } }, label);
   return h('section.page',
-    h('div.page-head', h('div', back('#/more', 'More'), h('h1', `Marine life (${all.length})`)),
+    h('div.page-head', h('div', h('h1', `Marine life (${all.length})`)),
       h('div.actions',
         h('button.btn', { onclick: () => fillAll() }, 'Fill missing info from the web'),
         h('a.btn.primary', { href: '#/life/new' }, '+ Add species'))),

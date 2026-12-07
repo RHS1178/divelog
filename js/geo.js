@@ -7,9 +7,27 @@ import { kv } from './idb.js';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let cache = null;
 
+// OpenStreetMap files overseas territories under their parent country (French Polynesia under France,
+// Bonaire under the Netherlands). Divers name the territory, so it becomes the country.
+const TERRITORIES = ['French Polynesia', 'New Caledonia', 'Wallis and Futuna', 'Guadeloupe', 'Martinique', 'Saint Barthélemy',
+  'Saint Martin', 'Réunion', 'Mayotte', 'French Guiana', 'Bonaire', 'Sint Eustatius', 'Saba'];
+const DUTCH = ['Bonaire', 'Sint Eustatius', 'Saba'];
+function territory(out, a) {
+  const names = [a.state, a.region, a.province, a.archipelago, a.island, out.region, out.locality].filter(Boolean);
+  const t = TERRITORIES.find(n => names.some(x => x === n || x.includes(n)));
+  if (!t) return out;
+  if (DUTCH.includes(t)) return { locality: t, region: null, country: 'Caribbean Netherlands' };
+  if (out.country === t) return out;
+  const island = a.island || a.archipelago || null;
+  const locality = out.locality && out.locality !== t ? out.locality : island;
+  return { locality: locality || null, region: null, country: t };
+}
+export const fixTerritory = territory;
+
 /** { locality, region, country } for a point, or null. Results are cached on this device. */
 export async function reverseGeocode(lat, lon) {
   cache = cache || (await kv.get('geoCache')) || {};
+  if (!cache.v2) cache = { v2: true }; // older entries did not handle territories
   const k = `${lat.toFixed(4)},${lon.toFixed(4)}`;
   if (cache[k]) return cache[k];
   const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=10&accept-language=en`;
@@ -20,7 +38,7 @@ export async function reverseGeocode(lat, lon) {
   if (!a) return null;
   const locality = a.city || a.town || a.village || a.island || a.municipality || a.county || a.state_district || null;
   const region = a.state || a.province || a.region || null;
-  const out = { locality, region: region !== locality ? region : null, country: a.country || null };
+  const out = territory({ locality, region: region !== locality ? region : null, country: a.country || null }, a);
   cache[k] = out;
   kv.set('geoCache', cache);
   return out;

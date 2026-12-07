@@ -40,7 +40,7 @@ route('/settings', settingsView);
 route('/import', importView);
 route('/print', printView);
 
-const TABS = [['#/dives', 'Dives', '🤿'], ['#/sites', 'Sites', '📍'], ['#/certs', 'Cards', '🪪'], ['#/stats', 'Stats', '📊'], ['#/more', 'More', '☰']];
+const TABS = [['#/dives', 'Dives', '🤿'], ['#/sites', 'Sites', '📍'], ['#/life', 'Marine life', '🐠'], ['#/certs', 'Cards', '🪪'], ['#/stats', 'Stats', '📊'], ['#/more', 'More', '☰']];
 const main = h('main');
 const syncBtn = h('button.sync', { onclick: () => onSyncClick(), title: 'Sync with Google Drive' });
 const nav = h('nav.tabs', TABS.map(([href, label, icon]) => h('a', { href, 'data-tab': href }, h('span.ic', icon), h('span', label))));
@@ -72,7 +72,7 @@ function render() {
   if (m && m.path !== lastPath) window.scrollTo(0, 0); else window.scrollTo(0, scroll);
   lastPath = m?.path;
   const tab = '#/' + ((m?.path || '/dives').split('/')[1] || 'dives');
-  const alias = { '#/dive': '#/dives', '#/site': '#/sites', '#/map': '#/sites', '#/cert': '#/certs', '#/c': '#/more', '#/life': '#/more', '#/settings': '#/more', '#/import': '#/more', '#/print': '#/more' };
+  const alias = { '#/dive': '#/dives', '#/site': '#/sites', '#/map': '#/sites', '#/cert': '#/certs', '#/c': '#/more', '#/settings': '#/more', '#/import': '#/more', '#/print': '#/more' };
   const active = alias[tab] || tab;
   nav.querySelectorAll('a').forEach(a => a.classList.toggle('active', a.dataset.tab === active));
 }
