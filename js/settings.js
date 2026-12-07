@@ -3,7 +3,10 @@ import { h, toast, setUnits } from './util.js';
 import { store } from './store.js';
 import * as drive from './drive.js';
 import { importDivingLog, importFit, exportBackup, restoreBackup, exportUddf, pinIfFits } from './importer.js';
-import { imageUrl } from './images.js';
+import { imageUrl, readExif } from './images.js';
+import { addPhotosToDive } from './views.js';
+import { clockOffset } from './profile.js';
+import { diveStart } from './util.js';
 import { clearAll } from './idb.js';
 import { go } from './router.js';
 
@@ -132,6 +135,46 @@ export function repinAll(filter = () => true) {
   return moved;
 }
 
+/** The dive a photo was taken on: same local date, time within the dive (15 minutes either side). */
+function diveForShot(shot, camera) {
+  const p = n => String(n).padStart(2, '0');
+  const date = `${shot.getFullYear()}-${p(shot.getMonth() + 1)}-${p(shot.getDate())}`;
+  const t = shot.getTime() + clockOffset(camera, date) * 1000;
+  let best = null, bestGap = Infinity;
+  for (const d of store.all('dives')) {
+    const start = diveStart(d);
+    if (!start) continue;
+    const dur = ((d.durationMin || 0) * 60 || (d.profile ? d.profile.depthsCm.length * d.profile.intervalSec : 3600)) * 1000;
+    const margin = 15 * 60 * 1000;
+    if (t < start - margin || t > start.getTime() + dur + margin) continue;
+    const gap = t < start ? start - t : t > start.getTime() + dur ? t - start.getTime() - dur : 0;
+    if (gap < bestGap) { best = d; bestGap = gap; }
+  }
+  return best;
+}
+
+export async function addOriginalsToDives(files, say = () => {}) {
+  const groups = new Map();
+  let noTime = 0, noDive = 0, n = 0;
+  for (const f of files) {
+    const ex = await readExif(f).catch(() => null);
+    if (++n % 20 === 0) say(`Reading timestamps ${n} of ${files.length}`);
+    if (!ex?.date) { noTime++; continue; }
+    const d = diveForShot(ex.date, ex.camera || 'Unknown camera');
+    if (!d) { noDive++; continue; }
+    if (!groups.has(d.id)) groups.set(d.id, { dive: d, files: [] });
+    groups.get(d.id).files.push(f);
+  }
+  const total = { replaced: 0, added: 0, pinned: 0, skipped: 0, dives: groups.size, noTime, noDive };
+  let g = 0;
+  for (const { dive, files: list } of groups.values()) {
+    say(`Adding photos to dive ${dive.number} (${++g} of ${groups.size})`);
+    const r = await addPhotosToDive(dive, list);
+    total.replaced += r.replaced; total.added += r.added; total.pinned += r.pinned; total.skipped += r.skipped;
+  }
+  return total;
+}
+
 export function importView() {
   const status = h('p.status');
   const say = t => { status.textContent = t; };
@@ -156,6 +199,20 @@ export function importView() {
       } catch (e) { console.error(e); say('Import failed: ' + e.message); }
     } }, 'Import'));
 
+  const origIn = h('input', { type: 'file', multiple: true, webkitdirectory: true });
+  const origCard = card('Add original photos to all dives',
+    h('p.help', 'Choose a folder of original photos (with their timestamps) from any number of trips. Each photo goes to the dive it was taken on, using its timestamp. A photo that matches a copy already on that dive replaces the copy and keeps its caption; others are added as new photos.'),
+    origIn,
+    h('button.btn', { onclick: async () => {
+      const files = [...origIn.files].filter(f => /\.(jpe?g|heic|png)$/i.test(f.name));
+      if (!files.length) { alert('Choose a folder of photos first.'); return; }
+      try {
+        const r = await addOriginalsToDives(files, say);
+        say(`Done. ${r.replaced} copies replaced with originals and ${r.added} photos added, across ${r.dives} dives; ${r.pinned} placed on profiles.` +
+          (r.skipped ? ` ${r.skipped} were already in the log and skipped.` : '') + (r.noTime ? ` ${r.noTime} had no timestamp.` : '') + (r.noDive ? ` ${r.noDive} were not taken during a logged dive.` : ''));
+      } catch (e) { console.error(e); say('Failed: ' + e.message); }
+    } }, 'Add photos'));
+
   const fitIn = h('input', { type: 'file', multiple: true, accept: '.fit,.FIT' });
   const fitCard = card('Import Garmin dives (FIT files)',
     h('p.help', 'Export dives from Garmin Connect (activity, gear menu, Export Original) or copy them from the watch, then choose the .fit files. Each becomes a new dive with its depth profile; the site is matched by GPS when one is within about a mile.'),
@@ -179,5 +236,5 @@ export function importView() {
         try { await restoreBackup(bkIn.files[0]); say('Backup restored.'); } catch (e) { say(e.message); }
       } }, 'Restore')));
 
-  return h('section.page', h('div.page-head', h('h1', 'Import and export')), status, dlCard, fitCard, exportCard);
+  return h('section.page', h('div.page-head', h('h1', 'Import and export')), status, origCard, dlCard, fitCard, exportCard);
 }
