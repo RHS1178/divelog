@@ -3,7 +3,7 @@ import { h, toast, setUnits } from './util.js';
 import { store } from './store.js';
 import * as drive from './drive.js';
 import { importDivingLog, importFit, exportBackup, restoreBackup, exportUddf, pinIfFits } from './importer.js';
-import { imageUrl, readExif } from './images.js';
+import { imageUrl, readExif, refHash, hashDistance, deleteLocalImage } from './images.js';
 import { addPhotosToDive } from './views.js';
 import { clockOffset } from './profile.js';
 import { diveStart } from './util.js';
@@ -175,6 +175,64 @@ export async function addOriginalsToDives(files, say = () => {}) {
   return total;
 }
 
+/**
+ * Duplicate photos on the same dive:
+ *  1. the same timestamp more than once (keep the one with a caption or hand placement, else the first);
+ *  2. a copy with no timestamp whose picture matches a timestamped photo (keep the timestamped one);
+ *  3. two copies with no timestamp and the same picture (keep the first).
+ * Returns [{ keep, remove, caption }].
+ */
+export async function findDuplicatePhotos(say = () => {}) {
+  const byDive = new Map();
+  for (const p of store.all('photos')) {
+    if (!byDive.has(p.diveId)) byDive.set(p.diveId, []);
+    byDive.get(p.diveId).push(p);
+  }
+  const out = [];
+  const score = p => (p.description ? 2 : 0) + (p.pinSource === 'manual' ? 1 : 0);
+  let n = 0;
+  for (const list of byDive.values()) {
+    say(`Checking dive ${++n} of ${byDive.size}`);
+    const gone = new Set();
+    // 1. same timestamp
+    const byTime = new Map();
+    for (const p of list) if (p.exifTime) {
+      const k = p.exifTime + '|' + (p.camera || '');
+      if (!byTime.has(k)) byTime.set(k, []);
+      byTime.get(k).push(p);
+    }
+    for (const group of byTime.values()) {
+      if (group.length < 2) continue;
+      // Burst shots can share a second, so the pictures must also match.
+      const gh = new Map();
+      for (const p of group) gh.set(p.id, await refHash(p.image));
+      const sorted = [...group].sort((a, b) => score(b) - score(a));
+      const keepers = [];
+      for (const p of sorted) {
+        const keep = keepers.find(k => hashDistance(gh.get(k.id), gh.get(p.id)) <= 10);
+        if (keep) { out.push({ keep, remove: p, caption: p.description }); gone.add(p.id); }
+        else keepers.push(p);
+      }
+    }
+    // 2 and 3. pictures without timestamps
+    const noTime = list.filter(p => !p.exifTime && p.image);
+    if (!noTime.length) continue;
+    const timed = list.filter(p => p.exifTime && p.image && !gone.has(p.id));
+    if (!timed.length && noTime.length < 2) continue;
+    const hash = new Map();
+    for (const p of [...timed, ...noTime]) hash.set(p.id, await refHash(p.image));
+    const kept = [];
+    for (const p of noTime) {
+      let match = null, best = 11;
+      for (const t of timed) { const d = hashDistance(hash.get(p.id), hash.get(t.id)); if (d < best) { best = d; match = t; } }
+      if (!match) for (const k of kept) { if (hashDistance(hash.get(p.id), hash.get(k.id)) <= 4) { match = k; break; } }
+      if (match) out.push({ keep: match, remove: p, caption: p.description });
+      else kept.push(p);
+    }
+  }
+  return out;
+}
+
 export function importView() {
   const status = h('p.status');
   const say = t => { status.textContent = t; };
@@ -213,6 +271,28 @@ export function importView() {
       } catch (e) { console.error(e); say('Failed: ' + e.message); }
     } }, 'Add photos'));
 
+  const dupOut = h('div');
+  const dupCard = card('Remove duplicate photos',
+    h('p.help', 'Finds photos that appear more than once on the same dive: the same timestamp twice, or an old copy without a timestamp next to its original. One of each is kept, with its caption and its place on the profile.'),
+    h('button.btn', { onclick: async () => {
+      dupOut.replaceChildren(h('p.help', 'Checking…'));
+      const found = await findDuplicatePhotos(say);
+      say('');
+      if (!found.length) { dupOut.replaceChildren(h('p.help', 'No duplicates found.')); return; }
+      const dives = new Set(found.map(f => f.remove.diveId)).size;
+      dupOut.replaceChildren(
+        h('p', `Found ${found.length} duplicate photos on ${dives} dives.`),
+        h('button.btn.primary', { onclick: () => {
+          if (!confirm(`Remove ${found.length} duplicate photos? The copy kept for each is not affected.`)) return;
+          for (const f of found) {
+            if (f.caption && !f.keep.description) { f.keep.description = f.caption; store.put('photos', f.keep); }
+            store.remove('photos', f.remove.id);
+            deleteLocalImage(f.remove.image);
+          }
+          dupOut.replaceChildren(h('p', `Removed ${found.length} duplicates.`));
+        } }, `Remove ${found.length} duplicates`));
+    } }, 'Find duplicates'), dupOut);
+
   const fitIn = h('input', { type: 'file', multiple: true, accept: '.fit,.FIT' });
   const fitCard = card('Import Garmin dives (FIT files)',
     h('p.help', 'Export dives from Garmin Connect (activity, gear menu, Export Original) or copy them from the watch, then choose the .fit files. Each becomes a new dive with its depth profile; the site is matched by GPS when one is within about a mile.'),
@@ -236,5 +316,5 @@ export function importView() {
         try { await restoreBackup(bkIn.files[0]); say('Backup restored.'); } catch (e) { say(e.message); }
       } }, 'Restore')));
 
-  return h('section.page', h('div.page-head', h('h1', 'Import and export')), status, origCard, dlCard, fitCard, exportCard);
+  return h('section.page', h('div.page-head', h('h1', 'Import and export')), status, origCard, dupCard, dlCard, fitCard, exportCard);
 }
