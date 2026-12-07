@@ -8,6 +8,9 @@ import { renderProfile, photoSecondsFromExif } from './profile.js';
 import { photoFromFile, pinIfFits } from './importer.js';
 import { go } from './router.js';
 import { photoCard } from './photos.js';
+import { sacRate, fmtSac } from './gas.js';
+import { setPrintRequest } from './print.js';
+import { diveLocation, reverseGeocode } from './geo.js';
 
 const labels = n => store.settings.labels[n] || {};
 
@@ -33,7 +36,7 @@ export function diveList() {
   const paint = () => {
     const q = diveQuery.toLowerCase();
     const rows = all.filter(d => (!diveYear || (d.date || '').startsWith(diveYear)) && (!q || [
-      d.number, siteName(d), d.countryText, d.cityText, d.comments, d.boat, d.buddyText,
+      d.number, siteName(d), diveLocation(d).country, diveLocation(d).city, d.comments, d.boat, d.buddyText,
       ...(d.buddyIds || []).map(id => buddyName(store.get('buddies', id))),
       ...(d.speciesIds || []).map(id => store.get('species', id)?.commonName),
     ].filter(Boolean).join(' ').toLowerCase().includes(q)));
@@ -42,7 +45,7 @@ export function diveList() {
       return h('a.item.dive-item', { href: `#/dive/${d.id}` },
         h('div.num', '#' + (d.number ?? '')),
         h('div.grow', h('div.title', siteName(d)),
-          h('div.sub', [fmtDate(d.date), d.countryText].filter(Boolean).join(' · '))),
+          h('div.sub', [fmtDate(d.date), diveLocation(d).country].filter(Boolean).join(' · '))),
         h('div.metrics', h('b', fmt('depth', d.maxDepthM)), h('span', fmtMinutes(d.durationMin))),
         ph ? bindImage(h('img.thumb', { alt: '' }), ph.image) : h('div.thumb.blank'));
     }));
@@ -75,6 +78,7 @@ export function diveDetail(id) {
     tile('Bottom time', fmtMinutes(d.durationMin)),
     tile('Water', fmt('temp', d.waterTempC)),
     tile('Avg depth', fmt('depth', d.avgDepthM)),
+    tile('Gas rate (SAC)', fmtSac(sacRate(d), { short: true })),
     tile('Air used', d.tank?.startBar && d.tank?.endBar ? `${toDisplay('pressure', d.tank.startBar).toLocaleString('en-US')} → ${fmt('pressure', d.tank.endBar)}` : ''));
 
   const placingMsg = placing && (placing.kind === 'photo' ? 'Tap the profile where this photo was taken.' : 'Tap the profile to place the bookmark.');
@@ -128,9 +132,10 @@ export function diveDetail(id) {
   return h('section.page.dive',
     h('div.page-head',
       h('div', back('#/dives', 'Dives'), h('h1', `#${d.number ?? ''} ${siteName(d)}`),
-        h('div.sub', [fmtDate(d.date), d.time, d.cityText, d.countryText].filter(Boolean).join(' · '), d.rating ? h('span.stars', ' ' + stars(d.rating)) : null)),
+        h('div.sub', [fmtDate(d.date), d.time, diveLocation(d).city, diveLocation(d).country].filter(Boolean).join(' · '), d.rating ? h('span.stars', ' ' + stars(d.rating)) : null)),
       h('div.actions',
         h('a.btn', { href: `#/dive/${id}/edit` }, 'Edit'),
+        h('button.btn', { onclick: () => { setPrintRequest({ mode: 'ids', ids: [id] }); go('#/print'); } }, 'Print'),
         h('button.btn.ghost.danger', { onclick: () => { if (confirmDelete('dive')) { store.remove('dives', id); go('#/dives'); } } }, 'Delete'))),
     tiles,
     h('div.card', h('div.card-head', h('h2', 'Profile'),
@@ -150,6 +155,7 @@ export function diveDetail(id) {
         { k: 'tank.type', label: 'Tank', format: (v, r) => [L('tankType')[v], fmtTank(r.tank)].filter(Boolean).join(', ') },
         { k: 'tank.startBar', label: 'Pressure', format: (v, r) => v ? `${fmt('pressure', v)} → ${fmt('pressure', r.tank?.endBar)}` : '' },
         { k: 'tank.o2', label: 'Gas', format: (v, r) => v && v !== 21 ? `Nitrox ${v}%` + (r.tank?.he ? `, He ${r.tank.he}%` : '') : (v ? 'Air' : '') },
+        { k: 'tank.endBar', label: 'Gas rate (SAC)', format: () => fmtSac(sacRate(d)) },
         { k: 'gas', label: 'Gas notes' }, { k: 'cns', label: 'CNS / OTU' },
         { k: 'weightKg', label: 'Weight', type: 'unit', kind: 'weight' },
         { k: 'suit', label: 'Suit' }, { k: 'computer', label: 'Computer' },
@@ -325,13 +331,13 @@ export function siteList() {
   const listEl = h('div.list');
   const paint = () => {
     const q = siteQuery.toLowerCase();
-    listEl.replaceChildren(...sites.filter(s => !q || [s.name, s.country, s.waterName].join(' ').toLowerCase().includes(q))
+    listEl.replaceChildren(...sites.filter(s => !q || [s.name, s.locality, s.region, s.country, s.waterName].join(' ').toLowerCase().includes(q))
       .map(s => h('a.item', { href: `#/site/${s.id}` },
-        h('div.grow', h('div.title', s.name || 'Unnamed'), h('div.sub', [s.country, s.rating ? stars(s.rating) : null].filter(Boolean).join(' · '))),
+        h('div.grow', h('div.title', s.name || 'Unnamed'), h('div.sub', [s.locality, s.country, s.rating ? stars(s.rating) : null].filter(Boolean).join(' · '))),
         h('div.metrics', h('b', `${counts.get(s.id) || 0}`), h('span', 'dives')))));
   };
   paint();
-  return headWithActions(`Sites (${sites.length})`, [h('a.btn', { href: '#/map' }, 'Map'), h('a.btn.primary', { href: '#/site/new' }, '+ New site')],
+  return headWithActions(`Sites (${sites.length})`, [h('a.btn', { href: '#/sites/geo' }, 'Locations from GPS'), h('a.btn', { href: '#/map' }, 'Map'), h('a.btn.primary', { href: '#/site/new' }, '+ New site')],
     h('div.toolbar', h('input.search', { type: 'search', placeholder: 'Search sites', value: siteQuery, oninput: e => { siteQuery = e.target.value; paint(); } })), listEl);
 }
 
@@ -340,7 +346,7 @@ export function siteDetail(id) {
   if (!s) return page('Site not found', back('#/sites', 'Sites'));
   const dives = divesSorted().filter(d => d.siteId === id);
   return h('section.page',
-    h('div.page-head', h('div', back('#/sites', 'Sites'), h('h1', s.name || 'Unnamed site'), h('div.sub', s.country || '')),
+    h('div.page-head', h('div', back('#/sites', 'Sites'), h('h1', s.name || 'Unnamed site'), h('div.sub', [s.locality, s.region, s.country].filter(Boolean).join(', '))),
       h('div.actions', h('a.btn', { href: `#/site/${id}/edit` }, 'Edit'),
         h('button.btn.ghost.danger', { onclick: () => {
           if (dives.length) { alert(`${dives.length} dives use this site. Move them to another site first.`); return; }
@@ -362,7 +368,16 @@ export function siteDetail(id) {
 export function siteEdit(id) {
   const rec = id ? store.get('sites', id) : {};
   const form = buildForm(siteSchema(), rec, {
-    onSubmit: v => { const s = store.put('sites', v); toast('Site saved'); go(`#/site/${s.id}`); },
+    onSubmit: async v => {
+      const moved = v.lat != null && v.lon != null && (v.lat !== rec.lat || v.lon !== rec.lon);
+      if (v.lat != null && v.lon != null && (moved || !v.country) && navigator.onLine) {
+        try {
+          const g = await reverseGeocode(v.lat, v.lon);
+          if (g?.country) Object.assign(v, { locality: v.locality && !moved ? v.locality : g.locality, region: v.region && !moved ? v.region : g.region, country: v.country && !moved ? v.country : g.country });
+        } catch { /* keep what was typed */ }
+      }
+      const s = store.put('sites', v); toast('Site saved'); go(`#/site/${s.id}`);
+    },
     onCancel: () => history.back(),
   });
   return h('section.page', h('div.page-head', h('div', back(id ? `#/site/${id}` : '#/sites'), h('h1', id ? 'Edit site' : 'New site'))), form);
@@ -453,7 +468,7 @@ export function statsView() {
   const totalMin = dives.reduce((s, d) => s + (d.durationMin || 0), 0);
   const deepest = dives.reduce((a, d) => (d.maxDepthM || 0) > (a?.maxDepthM || 0) ? d : a, null);
   const longest = dives.reduce((a, d) => (d.durationMin || 0) > (a?.durationMin || 0) ? d : a, null);
-  const countries = new Set(dives.map(d => d.countryText).filter(Boolean));
+  const countries = new Set(dives.map(d => diveLocation(d).country).filter(Boolean));
   const sitesUsed = new Set(dives.map(d => d.siteId).filter(Boolean));
   const byYear = {};
   for (const d of dives) { const y = (d.date || '').slice(0, 4); if (y) byYear[y] = (byYear[y] || 0) + 1; }
@@ -461,6 +476,11 @@ export function statsView() {
   const minY = Number(years[0]), maxY = Number(years[years.length - 1]);
   const yearRows = [];
   for (let y = minY; y <= maxY; y++) yearRows.push([String(y), byYear[y] || 0]);
+  const sacs = dives.map(d => ({ d, r: sacRate(d) })).filter(x => x.r && !x.r.estimated);
+  const avgSac = sacs.length ? sacs.reduce((s, x) => s + x.r.lpm, 0) / sacs.length : null;
+  const sacByYear = {};
+  for (const { d, r } of sacs) { const y = (d.date || '').slice(0, 4); if (y) (sacByYear[y] ||= []).push(r.lpm); }
+  const sacRows = Object.keys(sacByYear).sort().map(y => [y, sacByYear[y].reduce((a, b) => a + b, 0) / sacByYear[y].length]);
   const unit = unitLabel('depth');
   const bucket = unit === 'ft' ? 20 : 6;
   const depthB = {};
@@ -479,10 +499,13 @@ export function statsView() {
       tile('Time underwater', `${Math.round(totalMin / 60)} h`),
       tile('Deepest', deepest ? fmt('depth', deepest.maxDepthM) : ''),
       tile('Longest', longest ? fmtMinutes(longest.durationMin) : ''),
-      tile('Sites', sitesUsed.size), tile('Countries', countries.size)),
+      tile('Sites', sitesUsed.size), tile('Countries', countries.size),
+      tile('Avg gas rate (SAC)', avgSac ? fmtSac({ lpm: avgSac }, { short: true }) : '')),
     h('div.grid2',
       h('div.card', h('h2', 'Dives per year'), bars(yearRows)),
       h('div.card', h('h2', 'Max depth'), bars(depthRows)),
+      sacRows.length ? h('div.card', h('h2', 'Average gas rate (SAC) by year'), bars(sacRows.map(([y, l]) => [y, Number(fmtSac({ lpm: l }, { short: true }).split(' ')[0])])),
+        h('p.help', `${unitLabel('pressure') === 'psi' ? 'Cubic feet' : 'Liters'} per minute at the surface. Lower is better.`)) : null,
       h('div.card', h('h2', 'Most-dived sites'), h('div.list.compact', topSites.map(([id, n]) => h('a.item', { href: `#/site/${id}` }, h('div.grow', store.get('sites', id)?.name || ''), h('b', n))))),
       h('div.card', h('h2', 'Dive buddies'), h('div.list.compact', topBuddies.map(([id, n]) => h('a.item', { href: `#/c/buddies/${id}` }, h('div.grow', buddyName(store.get('buddies', id))), h('b', n)))))));
 }
@@ -501,6 +524,7 @@ export function moreView() {
     link('#/c/shops', 'Dive shops', `${store.all('shops').length} shops`),
     link('#/c/species', 'Marine life', `${store.all('species').length} species`),
     link('#/map', 'Map', 'All dive sites'),
+    link('#/print', 'Print dive sheets', 'One page per dive, for a binder'),
     link('#/import', 'Import and export', 'Diving Log, Garmin FIT files, backups, UDDF'),
     link('#/settings', 'Settings', 'Google Drive, units, labels, cameras')));
 }

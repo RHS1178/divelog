@@ -6,12 +6,15 @@ import { route, match } from './router.js';
 import * as V from './views.js';
 import { certList, certDetail, certEdit, cacheCertImages } from './certs.js';
 import { settingsView, importView } from './settings.js';
+import { printView } from './print.js';
+import { geoView } from './geo.js';
 
 route('/dives', V.diveList);
 route('/dive/new', () => V.diveEdit(null));
 route('/dive/:id', p => V.diveDetail(p.id));
 route('/dive/:id/edit', p => V.diveEdit(p.id));
 route('/sites', V.siteList);
+route('/sites/geo', geoView);
 route('/site/new', () => V.siteEdit(null));
 route('/site/:id', p => V.siteDetail(p.id));
 route('/site/:id/edit', p => V.siteEdit(p.id));
@@ -28,6 +31,7 @@ route('/stats', V.statsView);
 route('/more', V.moreView);
 route('/settings', settingsView);
 route('/import', importView);
+route('/print', printView);
 
 const TABS = [['#/dives', 'Dives', '🤿'], ['#/sites', 'Sites', '📍'], ['#/certs', 'Cards', '🪪'], ['#/stats', 'Stats', '📊'], ['#/more', 'More', '☰']];
 const main = h('main');
@@ -61,7 +65,7 @@ function render() {
   if (m && m.path !== lastPath) window.scrollTo(0, 0); else window.scrollTo(0, scroll);
   lastPath = m?.path;
   const tab = '#/' + ((m?.path || '/dives').split('/')[1] || 'dives');
-  const alias = { '#/dive': '#/dives', '#/site': '#/sites', '#/map': '#/sites', '#/cert': '#/certs', '#/c': '#/more', '#/settings': '#/more', '#/import': '#/more' };
+  const alias = { '#/dive': '#/dives', '#/site': '#/sites', '#/map': '#/sites', '#/cert': '#/certs', '#/c': '#/more', '#/settings': '#/more', '#/import': '#/more', '#/print': '#/more' };
   const active = alias[tab] || tab;
   nav.querySelectorAll('a').forEach(a => a.classList.toggle('active', a.dataset.tab === active));
 }
@@ -82,7 +86,7 @@ async function start() {
   // Re-render on data changes (but not while someone is typing in a form).
   const rerender = debounce(() => {
     const busyForm = document.activeElement && main.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
-    const staticPage = /^#\/(import|settings)/.test(location.hash);
+    const staticPage = /^#\/(import|settings|print|sites\/geo)/.test(location.hash);
     if (!busyForm && !staticPage && !document.querySelector('main form.form')) render();
     paintSync();
   }, 250);

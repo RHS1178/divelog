@@ -70,7 +70,9 @@ export const diveSchema = () => [
 
 export const siteSchema = () => [{ title: 'Site', fields: [
   { k: 'name', label: 'Name', type: 'text' },
-  { k: 'country', label: 'Country', type: 'text', datalist: distinct('sites', 'country') },
+  { k: 'locality', label: 'Place (town or island)', type: 'text', datalist: distinct('sites', 'locality') },
+  { k: 'region', label: 'State or region', type: 'text', datalist: distinct('sites', 'region') },
+  { k: 'country', label: 'Country', type: 'text', datalist: distinct('sites', 'country'), help: 'Filled in from the GPS coordinates when left blank' },
   { k: 'lat', label: 'Latitude (decimal)', type: 'number', help: 'North is positive' },
   { k: 'lon', label: 'Longitude (decimal)', type: 'number', help: 'West is negative' },
   { k: 'maxDepthM', label: 'Max depth', type: 'unit', kind: 'depth' },
