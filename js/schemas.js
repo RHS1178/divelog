@@ -50,7 +50,7 @@ export const diveSchema = () => [
     { k: 'gas', label: 'Gas notes', type: 'text' },
     { k: 'cns', label: 'CNS / OTU', type: 'text' },
     { k: 'weightKg', label: 'Weight', type: 'unit', kind: 'weight' },
-    { k: 'suit', label: 'Suit', type: 'text', datalist: distinct('dives', 'suit') },
+    { k: 'exposure', label: 'Exposure suit', type: 'exposure' },
     { k: 'computer', label: 'Computer', type: 'text', datalist: distinct('dives', 'computer') },
     { k: 'equipmentIds', label: 'Equipment used', type: 'multi', wide: true, options: byName('equipment') },
   ] },

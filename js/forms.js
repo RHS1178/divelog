@@ -1,6 +1,7 @@
 // Schema-driven edit forms and read-only detail rows.
 import { h, toDisplay, fromDisplay, unitLabel, tankToDisplay, tankFromDisplay, stars, fmt, fmtTank } from './util.js';
 import { bindImage, addImage } from './images.js';
+import { exposureField } from './exposure.js';
 
 export function getPath(o, path) { return path.split('.').reduce((a, k) => (a == null ? a : a[k]), o); }
 export function setPath(o, path, v) {
@@ -39,6 +40,7 @@ export function buildForm(schema, rec, { onSubmit, onCancel, submitLabel = 'Save
 function opts(f) { return typeof f.options === 'function' ? f.options() : (f.options || []); }
 
 function fieldEl(f, work, getters) {
+  if (f.type === 'exposure') return exposureField(h, work, getters);
   const id = 'f_' + f.k.replace(/\W/g, '_') + Math.random().toString(36).slice(2, 6);
   const val = getPath(work, f.k);
   const label = f.type === 'unit' ? `${f.label} (${unitLabel(f.kind)})` : f.type === 'tank' ? `${f.label} (${unitLabel('pressure') === 'psi' ? 'cu ft' : 'L'})` : f.label;

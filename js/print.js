@@ -2,6 +2,7 @@
 import { h, fmt, fmtDate, toDisplay, unitLabel, fmtTank } from './util.js';
 import { store, siteName, buddyName } from './store.js';
 import { imageUrl } from './images.js';
+import { fmtExposure } from './exposure.js';
 import { profileSamples } from './profile.js';
 import { sacRate, fmtSac, averageDepth } from './gas.js';
 import { diveLocation } from './geo.js';
@@ -122,7 +123,7 @@ function sheet(d, i, total, cumMin, opts) {
         ['TANK', [labels('tankType')[t.type], fmtTank(t)].filter(Boolean).join(' ')], ['GAS', gas],
         ['PRESSURE', t.startBar ? `${toDisplay('pressure', t.startBar).toLocaleString('en-US')} → ${fmt('pressure', t.endBar)}` : null],
         ['GAS USED', used], ['GAS RATE (SAC)', fmtSac(sac, { short: true })],
-        ['WEIGHT', fmt('weight', d.weightKg)], ['SUIT', d.suit], ['COMPUTER', d.computer], ['CNS / OTU', d.cns],
+        ['WEIGHT', fmt('weight', d.weightKg)], ['SUIT', fmtExposure(d)], ['COMPUTER', d.computer], ['CNS / OTU', d.cns],
       ]))),
     h('div.sec', h('h3', 'DIVE OPERATION'),
       h('div.ops',

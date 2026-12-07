@@ -5,6 +5,7 @@ import { buildForm, detailRows } from './forms.js';
 import { diveSchema, siteSchema, SIMPLE } from './schemas.js';
 import { stampCard, photoToStamp } from './stamps.js';
 import { addMapLayers } from './maplayers.js';
+import { fmtExposure } from './exposure.js';
 import { bindImage, imageUrl, deleteLocalImage, imageHash, hashDistance, refHash, readExif } from './images.js';
 import { renderProfile, photoSecondsFromExif } from './profile.js';
 import { photoFromFile, pinIfFits } from './importer.js';
@@ -160,7 +161,7 @@ export function diveDetail(id) {
         { k: 'tank.endBar', label: 'Gas rate (SAC)', format: () => fmtSac(sacRate(d)) },
         { k: 'gas', label: 'Gas notes' }, { k: 'cns', label: 'CNS / OTU' },
         { k: 'weightKg', label: 'Weight', type: 'unit', kind: 'weight' },
-        { k: 'suit', label: 'Suit' }, { k: 'computer', label: 'Computer' },
+        { k: 'exposure', label: 'Exposure suit', format: () => fmtExposure(d) }, { k: 'computer', label: 'Computer' },
         { k: 'equipmentIds', label: 'Equipment', format: () => gear.map(g => g.name).join(', ') },
         { k: 'tanks', label: 'Extra tanks', format: v => (v || []).length > 1 ? `${v.length} tanks` : '' },
       ], d)),
@@ -304,7 +305,7 @@ export function diveEdit(id) {
     number: nextDiveNumber(), date: new Date().toISOString().slice(0, 10),
     time: new Date().toTimeString().slice(0, 5), buddyIds: [...(last?.buddyIds || [])],
     equipmentIds: [...(last?.equipmentIds || [])], speciesIds: [], diveTypes: [], custom: Array(10).fill(null),
-    tank: { ...(last?.tank || {}), startBar: null, endBar: null }, water: last?.water, suit: last?.suit,
+    tank: { ...(last?.tank || {}), startBar: null, endBar: null }, water: last?.water, suit: last?.suit, exposure: last?.exposure ? structuredClone(last.exposure) : null,
     computer: last?.computer, weightKg: last?.weightKg, tripId: last?.tripId, shopId: last?.shopId, boat: last?.boat,
   } : store.get('dives', id);
   if (!rec) return page('Dive not found');
