@@ -301,3 +301,8 @@ dl.details .row { display: contents; }
 .geo-row .old { color: var(--danger); text-decoration: line-through; }
 .geo-row .new { color: var(--ok); font-weight: 600; }
 @media (max-width: 600px) { .geo-row { grid-template-columns: 24px 1fr; } .geo-row .old, .geo-row .new { grid-column: 2; } }
+
+/* Map background picker */
+.leaflet-control-layers label { display: flex; align-items: center; gap: 6px; margin: 2px 0; font-size: 13px; font-weight: 400; color: #222; }
+.leaflet-control-layers input { width: auto; margin: 0; padding: 0; }
+.leaflet-control-layers-expanded { padding: 8px 10px; }
