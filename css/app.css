@@ -223,3 +223,6 @@ dl.details .row { display: contents; }
 .group-tools { display: flex; flex-direction: column; gap: .3rem; justify-content: center; }
 .select-bar { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; background: #e3f4fa; border-radius: 10px; padding: .5rem .6rem; margin-bottom: .6rem; position: sticky; top: 56px; z-index: 5; }
 .btn:disabled { opacity: .45; cursor: default; }
+.show-on-profile { color: #e8f1f5; font-size: .9rem; display: flex; align-items: center; gap: .35rem; cursor: pointer; }
+.show-on-profile.off { color: #8fa6b2; cursor: default; }
+.show-on-profile input { width: 18px; height: 18px; }
