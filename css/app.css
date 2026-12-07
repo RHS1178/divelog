@@ -194,6 +194,12 @@ h2.group { margin: .4rem 0 .6rem; color: var(--muted); font-size: .9rem; text-tr
 .cropper .help { color: #cfe0e8; }
 .crop-canvas { touch-action: none; border-radius: 6px; max-width: 100%; }
 .sigs { display: flex; gap: .5rem; flex-wrap: wrap; }
+.sig-item { margin: 0; display: flex; flex-direction: column; align-items: center; gap: .25rem; }
+.sig-item figcaption { display: flex; gap: .75rem; font-size: .85rem; }
+.stamps .sigs .sig { max-height: 160px; cursor: zoom-in; }
+.sheet .notes { position: relative; }
+.sheet .sheet-stamps { position: absolute; right: 0; bottom: 0; display: flex; gap: 4px; }
+.print-root .sheet img.sheet-pic.stamp { width: auto; height: auto; max-height: 0.9in; max-width: 1.4in; object-fit: contain; mix-blend-mode: multiply; opacity: .9; border: 0; }
 .sig { max-height: 90px; background: #fff; border: 1px solid var(--line); border-radius: 6px; }
 
 .pager { display: flex; justify-content: space-between; }
