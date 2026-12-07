@@ -94,7 +94,9 @@ function sheet(d, i, total, cumMin, opts) {
   const pic = picRef ? h('img.sheet-pic', { alt: '', 'data-ref': picRef.key }) : null;
   if (pic) pic.ref = picRef;
 
-  const notes = h('div.notes', d.comments ? h('p', d.comments) : null, h('div.lines'));
+  const stampImgs = (d.signatureImages || []).slice(0, 3).map(ref => { const im = h('img.sheet-pic.stamp', { alt: 'Stamp' }); im.ref = ref; return im; });
+  const notes = h('div.notes', d.comments ? h('p', d.comments) : null, h('div.lines'),
+    stampImgs.length ? h('div.sheet-stamps', stampImgs) : null);
 
   return h('section.sheet',
     h('header.band',

@@ -3,6 +3,7 @@ import { h, fmtDate, fmtMinutes, fmt, fmtTank, stars, toast, fmtClock, toDisplay
 import { store, siteName, buddyName, divesSorted, nextDiveNumber } from './store.js';
 import { buildForm, detailRows } from './forms.js';
 import { diveSchema, siteSchema, SIMPLE } from './schemas.js';
+import { stampCard, photoToStamp } from './stamps.js';
 import { bindImage, imageUrl, deleteLocalImage, imageHash, hashDistance, refHash, readExif } from './images.js';
 import { renderProfile, photoSecondsFromExif } from './profile.js';
 import { photoFromFile, pinIfFits } from './importer.js';
@@ -172,7 +173,7 @@ export function diveDetail(id) {
       species.length ? sec('Marine life', linkList(species.map(s => [s.commonName, `#/c/species/${s.id}`]))) : null,
       d.comments ? sec('Notes', h('p.notes', d.comments)) : null,
       custom.length ? sec('Custom fields', detailRows(custom, d)) : null,
-      d.signatureImages?.length ? sec('Signatures', h('div.sigs', d.signatureImages.map(r => bindImage(h('img.sig'), r, 'display')))) : null),
+      stampCard(d)),
     h('div.pager', older ? h('a.btn.ghost', { href: `#/dive/${older.id}` }, `‹ #${older.number}`) : h('span'),
       newer ? h('a.btn.ghost', { href: `#/dive/${newer.id}` }, `#${newer.number} ›`) : h('span')));
 }
@@ -283,6 +284,7 @@ export function openPhoto(photoId, ids) {
     p.profileSec != null ? h('button.btn.small.ghost', { onclick: () => { p.profileSec = null; p.pinSource = null; p.showOnProfile = undefined; store.put('photos', p); close(); } }, 'Remove from profile') : null,
     h('button.btn.small' + (p.highlight ? '.primary' : '.ghost'), { onclick: () => { p.highlight = p.highlight ? undefined : true; store.put('photos', p); close(); openPhoto(p.id, ids); } }, p.highlight ? '★ Highlight' : '☆ Highlight'),
     h('button.btn.small.ghost', { onclick: () => { const t = prompt('Caption', p.description || ''); if (t !== null) { p.description = t || null; store.put('photos', p); close(); openPhoto(p.id, ids); } } }, 'Caption'),
+    p.image ? h('button.btn.small.ghost', { onclick: () => { if (photoToStamp(p)) { close(); toast('Moved to stamps and signatures'); } } }, 'Move to stamps') : null,
     p.image ? h('button.btn.small.ghost', { onclick: async () => { const u = await imageUrl(p.image, 'display'); if (u) window.open(u, '_blank'); } }, 'Open full size') : null,
     h('button.btn.small.ghost.danger', { onclick: () => { if (confirmDelete('photo')) { store.remove('photos', p.id); deleteLocalImage(p.image); close(); } } }, 'Delete'));
   const modal = h('div.modal.viewer', { onclick: e => { if (e.target === modal) close(); } },

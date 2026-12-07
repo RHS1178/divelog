@@ -205,7 +205,10 @@ export function sync({ onProgress } = {}) {
       let done = 0;
       for (const key of pending) {
         const hits = refsWithKey(key);
-        if (!hits.length) { done++; continue; }
+        if (!hits.length) { // the picture was deleted before it uploaded
+          store.setMeta({ pendingImages: (store.meta.pendingImages || []).filter(k => k !== key) });
+          done++; continue;
+        }
         const display = await blobs.get(`${key}:display`);
         const thumb = await blobs.get(`${key}:thumb`);
         const ref0 = hits[0].ref;
